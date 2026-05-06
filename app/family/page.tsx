@@ -53,7 +53,6 @@ export default function FamilyDashboard() {
       .from('tasks')
       .select('*, assigned_user:users!tasks_assigned_to_fkey(id,full_name,email)')
       .eq('family_id', member.family_id)
-      .eq('is_active', true)
       .order('created_at', { ascending: false })
     setTasks(taskData || [])
 
@@ -71,7 +70,23 @@ export default function FamilyDashboard() {
       .eq('task.family_id', member.family_id)
       .order('created_at', { ascending: false })
       .limit(50)
-    setLogs((logData || []).filter((l: any) => l.task !== null))
+    setLogs(
+  (logData || [])
+    .filter((l: any) => l.task && l.task.length > 0)
+    .map((l: any) => ({
+      id: l.id,
+      note: l.note,
+      created_at: l.created_at,
+
+      // required fields for your TaskLog type
+      task_id: l.task?.[0]?.id,
+      carer_id: l.carer?.[0]?.id,
+
+      // flattened objects for UI use
+      task: l.task?.[0] || null,
+      carer: l.carer?.[0] || null,
+    }))
+)
 
     // Load carers
     const { data: carerMembers } = await supabase
@@ -92,15 +107,13 @@ export default function FamilyDashboard() {
     setTaskLoading(true)
     const supabase = createClient()
     const { data: { user: authUser } } = await supabase.auth.getUser()
-    const { error } = await supabase.from('tasks').insert({
-      family_id: family.id,
-      created_by: authUser!.id,          // FIX 8
-      title: newTask.title,
-      description: newTask.description || null,
-      assigned_to: newTask.assigned_to || null,
-      care_recipient_name: newTask.care_recipient_name || null,
-      is_active: true,                   // FIX 10
-    })
+  const { error } = await supabase.from('tasks').insert({
+  family_id: family.id,
+  title: newTask.title,
+  description: newTask.description || null,
+  assigned_to: newTask.assigned_to || null,
+  care_recipient_name: newTask.care_recipient_name || null,
+})
     if (!error) {
       setNewTask({ title: '', description: '', assigned_to: '', care_recipient_name: '' })
       setShowNewTask(false)
